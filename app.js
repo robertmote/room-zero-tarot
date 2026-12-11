@@ -139,8 +139,16 @@ function setHidden(hidden) {
 function openPanel() {
   panel.classList.add("open");
   setHidden(false);
-  // Lift the table into the space above the panel so the cards stay in view.
-  $("#table").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+}
+// Called once after a deal: if the panel would cover the cards, lift the table above it.
+// Turning or tapping cards never moves the page.
+function keepCardsVisible() {
+  const cardsBottom = $("#spread").getBoundingClientRect().bottom;
+  // Use the panel's full height (its CSS max-height): it grows as cards are turned.
+  const panelTop = innerHeight - parseFloat(getComputedStyle(panel).maxHeight);
+  if (cardsBottom > panelTop) {
+    $("#table").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  }
 }
 function closePanel() { panel.classList.remove("open", "min"); }
 toggleBtn.addEventListener("click", () => setHidden(!panel.classList.contains("min")));
@@ -217,6 +225,7 @@ $("#draw-form").addEventListener("submit", async (e) => {
     $("#reading").hidden = false;
     renderMeanings();
     openPanel();
+    keepCardsVisible();
   } finally { busy = false; }
 });
 
