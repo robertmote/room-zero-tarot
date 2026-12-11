@@ -72,5 +72,7 @@ Copy this whole folder to any web server (or a home machine running `npx serve`)
 
 ## Notes
 
+- After changing `style.css`, `app.js` or `cards.js`, bump the `?v=` number on their links in `index.html` (e.g. `?v=3` → `?v=4`) so visitors don't get an old cached copy.
+
 - Saved readings live in the visitor's own browser (localStorage). Nothing is sent anywhere.
 - Card images are about 700 KB each. If the site feels slow on mobile data, convert them to WebP and update the filenames in `cards.js`.
