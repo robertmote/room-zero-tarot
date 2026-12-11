@@ -1,0 +1,64 @@
+# ROOM ZERO // Tarot
+
+A static tarot reader for the ROOM ZERO Major Arcana deck. No install, no build, no internet needed.
+
+## Run it
+
+- **Quickest:** double-click `index.html`. Everything works except "Save as image", which browsers block for files opened from disk.
+- **Full features:** serve the folder. In PowerShell, inside this folder:
+
+  ```powershell
+  npx serve .
+  ```
+
+  (or `python -m http.server`), then open the address it prints.
+
+## Files
+
+| File | What it is |
+|------|------------|
+| `index.html` | The page |
+| `style.css` | Look and feel. Colors, font and card size are the variables at the top |
+| `app.js` | Shuffle, spreads, flips, journal, image export |
+| `cards.js` | Card names, images, keywords, meanings, and the spread list |
+| `*.jpg` | Card art (`00_The_Fool.jpg` … `21_The_World.jpg`) and the card back `Back_A.jpg` |
+
+## Replace card art
+
+Overwrite a `.jpg` with the same filename, or change the `img` value for that card in `cards.js`. Art should be 2:3 portrait. A missing image prints a warning in the browser console (F12).
+
+## Edit meanings
+
+In `cards.js`, each card has `up` / `rev` (keywords) and `upright` / `reversed` (the reading text).
+
+## Add a spread
+
+Add a line to `SPREADS` at the bottom of `cards.js`:
+
+```js
+{ id: "door", name: "The Door", positions: ["Before it", "Behind it", "Whether to open it"] },
+```
+
+Any number of positions from 1 to 22 works. Add an optional `summary` sentence with `{0}`, `{1}`, `{2}` where each card's keyword should go; it becomes the first line of "The reading as a whole".
+
+## Combined readings
+
+"The reading as a whole" is built from the spread's `summary` sentence plus notes for:
+
+- **Card pairs:** listed in `COMBOS` in `cards.js`. Add your own as `{ cards: [n, n], text: "..." }`.
+- **All reversed or all upright**
+- **Numbers rising or falling** across the spread
+- **Several dark or bright cards together:** set by `HEAVY` and `BRIGHT`
+
+## Sound
+
+The flip sound is generated in the browser (no audio files). The "Sound on/off" button is remembered per visitor. To change the sound, edit `playFlip()` in `app.js`.
+
+## Self-host
+
+Copy this whole folder to any web server (or a home machine running `npx serve`). To embed on a band site, put it in a subfolder and link or `<iframe>` to its `index.html`.
+
+## Notes
+
+- Saved readings live in the visitor's own browser (localStorage). Nothing is sent anywhere.
+- Card images are about 700 KB each. If the site feels slow on mobile data, convert them to WebP and update the filenames in `cards.js`.

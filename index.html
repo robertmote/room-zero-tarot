@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ROOM ZERO // Tarot</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1><span class="slash" aria-hidden="true">//</span> ROOM ZERO <span class="sub">Tarot</span></h1>
+    <nav aria-label="Sections">
+      <button type="button" data-view="draw" aria-current="page">Draw</button>
+      <button type="button" data-view="deck">Deck</button>
+      <button type="button" data-view="journal">Journal</button>
+      <button type="button" id="sound-toggle" aria-pressed="true">Sound on</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- DRAW -->
+    <section id="view-draw" aria-labelledby="draw-h">
+      <h2 id="draw-h" class="visually-hidden">Draw a reading</h2>
+      <form id="draw-form" class="controls">
+        <label>Spread
+          <select id="spread-select"></select>
+        </label>
+        <label class="check"><input type="checkbox" id="reversals" checked> Reversals</label>
+        <label class="grow">Your question <span class="muted">(optional)</span>
+          <input type="text" id="question" maxlength="200" autocomplete="off">
+        </label>
+        <button type="submit" class="primary">Shuffle &amp; draw</button>
+      </form>
+
+      <p id="hint" class="muted center">Choose a spread and draw. Turn each card when you are ready.</p>
+      <div id="spread" class="spread" aria-live="polite"></div>
+
+      <div id="reading" hidden>
+        <div class="row center">
+          <button type="button" id="reveal-all">Turn all cards</button>
+        </div>
+        <ol id="meanings" class="meanings"></ol>
+        <div id="finish" hidden>
+          <section id="summary" class="summary" aria-labelledby="summary-h">
+            <h3 id="summary-h">The reading as a whole</h3>
+            <div id="summary-text"></div>
+          </section>
+          <label class="block">Notes <span class="muted">(optional)</span>
+            <textarea id="notes" rows="3" maxlength="2000"></textarea>
+          </label>
+          <div class="row center">
+            <button type="button" id="save-reading" class="primary">Save to journal</button>
+            <button type="button" id="save-png">Save as image</button>
+          </div>
+          <p id="status" class="muted center" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- DECK -->
+    <section id="view-deck" aria-labelledby="deck-h" hidden>
+      <h2 id="deck-h">The deck</h2>
+      <div id="deck-grid" class="deck-grid"></div>
+    </section>
+
+    <!-- JOURNAL -->
+    <section id="view-journal" aria-labelledby="journal-h" hidden>
+      <h2 id="journal-h">Journal</h2>
+      <p id="journal-empty" class="muted">No saved readings yet.</p>
+      <div id="journal-list"></div>
+    </section>
+  </main>
+
+  <dialog id="detail" aria-labelledby="detail-name">
+    <div class="detail">
+      <img id="detail-img" alt="">
+      <div>
+        <p id="detail-num" class="muted"></p>
+        <h2 id="detail-name"></h2>
+        <p id="detail-orient" class="red"></p>
+        <h3>Upright</h3>
+        <p id="detail-up-kw" class="kw"></p>
+        <p id="detail-up"></p>
+        <h3>Reversed</h3>
+        <p id="detail-rev-kw" class="kw"></p>
+        <p id="detail-rev"></p>
+        <form method="dialog"><button class="primary">Close</button></form>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="cards.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
