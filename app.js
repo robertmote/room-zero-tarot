@@ -299,10 +299,13 @@ function reveal(i) {
   btn.classList.add("revealed");
   playFlip();
   btn.setAttribute("aria-label", `${slot.pos}: ${label(slot.card, slot.rev)}. Press for details.`);
-  current = i;
+  const done = reading.cards.every((s) => s.shown);
+  // While turning: show just this card. Once all are turned: the full reading, from the top.
+  current = done ? -1 : i;
   renderMeanings();
   openPanel();
-  showCurrent();
+  if (done) panel.scrollTo({ top: 0 });
+  else showCurrent();
 }
 // Stagger so each flip (and its sound) is distinct.
 $("#reveal-all").addEventListener("click", () => {
@@ -313,8 +316,11 @@ $("#reveal-all").addEventListener("click", () => {
 function renderMeanings() {
   const list = $("#meanings");
   list.replaceChildren();
+  const done = reading.cards.every((s) => s.shown);
   reading.cards.forEach((s, i) => {
     if (!s.shown) return;
+    if (!done && i !== current) return; // until the spread is complete, only the latest card
+
     const view = el("button", { type: "button", className: "link", textContent: "View card" });
     view.addEventListener("click", () => openDetail(s.card, s.rev));
     list.append(el("li", { className: i === current ? "current" : "" },
@@ -324,7 +330,6 @@ function renderMeanings() {
       view,
     ));
   });
-  const done = reading.cards.every((s) => s.shown);
   $("#reveal-all").hidden = done;
   $("#finish").hidden = !done;
   if (done) {
