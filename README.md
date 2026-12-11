@@ -58,6 +58,8 @@ Readings happen on a tarot table drawn in CSS (`.table` and `.cloth` in `style.c
 --table-image: url("table.jpg");
 ```
 
+Meanings appear in a panel that slides up from the bottom of the screen, showing the card just turned. Tap another card on the table to switch to it; **Expand** and **Hide** resize the panel, and **View card** opens the large view.
+
 Tap the deck (or **Shuffle & draw**) to shuffle and deal. Drawing again sweeps the cards back into the deck first. Visitors who turn on "reduce motion" in their system settings see fades instead of slides and flips.
 
 ## Sound

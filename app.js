@@ -126,7 +126,6 @@ let reading = null; // { spread, reversals, question, cards: [{ pos, card, rev, 
 let busy = false;   // true while cards are moving
 let current = -1;   // card whose meaning the phone panel shows
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const isSheet = matchMedia("(max-width: 899px)"); // keep in step with style.css
 
 // ---------- Reading panel (side column on desktop, slide-up sheet on phones) ----------
 const panel = $("#panel");
@@ -134,8 +133,8 @@ function openPanel() {
   panel.classList.add("open");
   panel.classList.remove("min");
   $("#panel-hide").textContent = "Hide";
-  // Phones: lift the table into the space above the sheet so the cards stay in view.
-  if (isSheet.matches && !panel.classList.contains("full")) {
+  // Lift the table into the space above the panel so the cards stay in view.
+  if (!panel.classList.contains("full")) {
     $("#table").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
   }
 }
@@ -184,7 +183,6 @@ select.addEventListener("change", async () => {
     current = -1;
     closePanel();
     $("#reading").hidden = true;
-    $("#panel-empty").hidden = false;
     $("#hint").hidden = false;
     renderSlots(SPREADS.find((s) => s.id === select.value));
   } finally { busy = false; }
@@ -216,7 +214,6 @@ $("#draw-form").addEventListener("submit", async (e) => {
     renderSlots(spread);
     await shuffleDeck();
     await deal();
-    $("#panel-empty").hidden = true;
     $("#reading").hidden = false;
     renderMeanings();
     openPanel();
@@ -231,9 +228,10 @@ function makeCard(slot, i) {
   btn.setAttribute("aria-label", `Face-down card for ${slot.pos}. Press to turn it over.`);
   btn.addEventListener("click", () => {
     if (!slot.shown) return reveal(i);
-    // Phones: show this card's meaning in the panel. Desktop: the list is already visible, so open the large view.
-    if (isSheet.matches) { current = i; renderMeanings(); openPanel(); }
-    else openDetail(slot.card, slot.rev);
+    // Show this card's meaning in the panel. "View card" in the panel opens the large view.
+    current = i;
+    renderMeanings();
+    openPanel();
   });
   btn.style.transform = `rotate(${jitter(2)}deg)`;
   return btn;
