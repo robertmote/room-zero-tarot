@@ -199,6 +199,9 @@ main:has(.panel.open) { padding-bottom: 60vh; }
   border-radius: var(--radius); backface-visibility: hidden; box-shadow: 0 8px 30px rgba(0,0,0,.7);
 }
 .front { transform: rotateY(180deg); }
+/* Red glow on a card while its meaning is being laid out. */
+.face { transition: box-shadow .6s ease; }
+.card.glow .face { box-shadow: 0 0 0 2px var(--red), 0 0 34px rgba(176,38,46,.65), 0 8px 30px rgba(0,0,0,.7); }
 .front.rev { transform: rotateY(180deg) rotate(180deg); }
 
 /* Meanings */

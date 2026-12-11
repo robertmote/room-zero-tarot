@@ -84,6 +84,28 @@ function playSlide(delay = 0) {
   }
 }
 
+// A low, soft chord that fades out over about two seconds: the reading is complete.
+function playTone() {
+  if (!soundOn) return;
+  try {
+    audioCtx ??= new AudioContext();
+    const ctx = audioCtx, t = ctx.currentTime;
+    for (const [freq, vol] of [[110, 0.16], [164.8, 0.09], [220, 0.05]]) {
+      const osc = ctx.createOscillator();
+      osc.frequency.value = freq;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 2.3);
+    }
+  } catch (err) {
+    console.warn("Sound unavailable:", err);
+  }
+}
+
 function playFlip() {
   if (!soundOn) return;
   try {
@@ -146,7 +168,7 @@ toggleBtn.addEventListener("click", () => setHidden(!panel.classList.contains("m
 // Scroll the panel so the highlighted card's meaning is in view.
 function showCurrent() {
   const li = $("#meanings li.current");
-  if (li) panel.scrollTo({ top: li.offsetTop - 56, behavior: reduceMotion.matches ? "auto" : "smooth" });
+  if (li) scrollPanelTo(li);
 }
 // Small random tilts so cards don't sit perfectly straight. Visual only; not part of the draw.
 const jitter = (deg) => (Math.random() * 2 - 1) * deg;
@@ -225,6 +247,7 @@ function makeCard(slot, i) {
   const btn = el("button", { type: "button", className: "card" }, el("div", { className: "inner" }, back, front));
   btn.setAttribute("aria-label", `Face-down card for ${slot.pos}. Press to turn it over.`);
   btn.addEventListener("click", () => {
+    if (busy) return; // cards are moving, or the reading is being laid out
     if (!slot.shown) return reveal(i);
     // Show this card's meaning in the panel. "View card" in the panel opens the large view.
     current = i;
@@ -299,13 +322,11 @@ function reveal(i) {
   btn.classList.add("revealed");
   playFlip();
   btn.setAttribute("aria-label", `${slot.pos}: ${label(slot.card, slot.rev)}. Press for details.`);
-  const done = reading.cards.every((s) => s.shown);
-  // While turning: show just this card. Once all are turned: the full reading, from the top.
-  current = done ? -1 : i;
+  // Show just this card. After the last one, "Read the whole spread" appears under it.
+  current = i;
   renderMeanings();
   openPanel();
-  if (done) panel.scrollTo({ top: 0 });
-  else showCurrent();
+  showCurrent();
 }
 // Stagger so each flip (and its sound) is distinct.
 $("#reveal-all").addEventListener("click", () => {
@@ -313,31 +334,86 @@ $("#reveal-all").addEventListener("click", () => {
   r.cards.forEach((_, i) => setTimeout(() => { if (reading === r) reveal(i); }, i * 350));
 });
 
-function renderMeanings() {
-  const list = $("#meanings");
-  list.replaceChildren();
-  const done = reading.cards.every((s) => s.shown);
-  reading.cards.forEach((s, i) => {
-    if (!s.shown) return;
-    if (!done && i !== current) return; // until the spread is complete, only the latest card
-
-    const view = el("button", { type: "button", className: "link", textContent: "View card" });
-    view.addEventListener("click", () => openDetail(s.card, s.rev));
-    list.append(el("li", { className: i === current ? "current" : "" },
-      el("h3", {}, el("span", { className: "muted", textContent: s.pos + " — " }), label(s.card, s.rev)),
-      el("p", { className: "kw", textContent: (s.rev ? s.card.rev : s.card.up).join(" · ") }),
-      el("p", { textContent: s.rev ? s.card.reversed : s.card.upright }),
-      view,
-    ));
-  });
-  $("#reveal-all").hidden = done;
-  $("#finish").hidden = !done;
-  if (done) {
-    const lines = summarize(reading);
-    $("#summary").hidden = lines.length === 0;
-    $("#summary-text").replaceChildren(...lines.map((t) => el("p", { textContent: t })));
-  }
+function meaningItem(s, i) {
+  const view = el("button", { type: "button", className: "link", textContent: "View card" });
+  view.addEventListener("click", () => openDetail(s.card, s.rev));
+  return el("li", { className: i === current ? "current" : "" },
+    el("h3", {}, el("span", { className: "muted", textContent: s.pos + " — " }), label(s.card, s.rev)),
+    el("p", { className: "kw", textContent: (s.rev ? s.card.rev : s.card.up).join(" · ") }),
+    el("p", { textContent: s.rev ? s.card.reversed : s.card.upright }),
+    view,
+  );
 }
+
+function fillSummary() {
+  const lines = summarize(reading);
+  $("#summary").hidden = lines.length === 0;
+  $("#summary-text").replaceChildren(...lines.map((t) => el("p", { textContent: t })));
+}
+
+// Panel contents. Before "Read the whole spread": only the latest card.
+// After: every card in spread order, then the reading as a whole.
+function renderMeanings() {
+  const done = reading.cards.every((s) => s.shown);
+  if (done && reading.cards.length === 1) reading.assembled = true; // nothing to assemble
+  const items = reading.assembled
+    ? reading.cards.map(meaningItem)
+    : reading.cards.flatMap((s, i) => (s.shown && i === current ? [meaningItem(s, i)] : []));
+  $("#meanings").replaceChildren(...items);
+  $("#reveal-all").hidden = done;
+  $("#assemble").hidden = !done || !!reading.assembled;
+  $("#finish").hidden = !reading.assembled;
+  if (reading.assembled) fillSummary();
+}
+
+// Scroll inside the panel (never the page) so `node` is near the top.
+function scrollPanelTo(node) {
+  panel.scrollTo({ top: node.offsetTop - 56, behavior: reduceMotion.matches ? "auto" : "smooth" });
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const FADE_UP = [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }];
+
+// "Read the whole spread": lay the meanings out one by one, each card glowing as its
+// meaning appears, then the reading as a whole with a low tone.
+$("#assemble").addEventListener("click", async () => {
+  if (busy) return;
+  busy = true;
+  try {
+    reading.assembled = true;
+    current = -1;
+    $("#assemble").hidden = true;
+    $("#finish").hidden = true;
+    const list = $("#meanings");
+    list.replaceChildren();
+    panel.scrollTo({ top: 0 });
+    fillSummary();
+
+    if (reduceMotion.matches) {
+      renderMeanings();
+      $("#reading").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+      return;
+    }
+    const cards = [...$("#spread").querySelectorAll(".card")];
+    for (const [i, s] of reading.cards.entries()) {
+      cards.forEach((c, j) => c.classList.toggle("glow", j === i));
+      const li = meaningItem(s, i);
+      list.append(li);
+      li.animate(FADE_UP, { duration: 700, easing: "ease-out" });
+      scrollPanelTo(li);
+      await wait(1100);
+    }
+    await wait(400);
+    cards.forEach((c) => c.classList.remove("glow"));
+    const finish = $("#finish");
+    finish.hidden = false;
+    finish.animate(FADE_UP, { duration: 900, easing: "ease-out" });
+    playTone();
+    scrollPanelTo(finish);
+  } finally {
+    busy = false;
+  }
+});
 
 // Combined reading: the spread's template sentence, then notes on pairs and patterns.
 function summarize(r) {

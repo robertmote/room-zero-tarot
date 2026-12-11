@@ -58,7 +58,7 @@ Readings happen on a tarot table drawn in CSS (`.table` and `.cloth` in `style.c
 --table-image: url("table.jpg");
 ```
 
-Meanings appear in a panel that slides up from the bottom of the screen. While cards are being turned it shows only the latest one; once every card is turned it shows all of them in spread order, followed by the reading as a whole. Tapping a turned card on the table marks its meaning in red. One button switches the panel between **Hide** (just its bar) and **Expand**; **View card** opens the large view.
+Meanings appear in a panel that slides up from the bottom of the screen. While cards are being turned it shows only the latest one. After the last card, a **Read the whole spread** button lays the reading out: each meaning fades in while its card glows red, then the reading as a whole appears with a soft tone. (Single-card readings skip this step.) Tapping a turned card on the table marks its meaning in red. One button switches the panel between **Hide** (just its bar) and **Expand**; **View card** opens the large view.
 
 Tap the deck (or **Shuffle & draw**) to shuffle and deal. Drawing again sweeps the cards back into the deck first. Visitors who turn on "reduce motion" in their system settings see fades instead of slides and flips.
 
