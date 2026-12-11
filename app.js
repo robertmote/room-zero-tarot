@@ -127,29 +127,29 @@ let busy = false;   // true while cards are moving
 let current = -1;   // card whose meaning the phone panel shows
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-// ---------- Reading panel (side column on desktop, slide-up sheet on phones) ----------
+// ---------- Reading panel (slides up from the bottom of the screen) ----------
+// Two states: expanded (shows the reading) or hidden (only its bar). One button toggles them.
 const panel = $("#panel");
+const toggleBtn = $("#panel-toggle");
+function setHidden(hidden) {
+  panel.classList.toggle("min", hidden);
+  toggleBtn.textContent = hidden ? "Expand" : "Hide";
+  toggleBtn.setAttribute("aria-expanded", String(!hidden));
+}
 function openPanel() {
   panel.classList.add("open");
-  panel.classList.remove("min");
-  $("#panel-hide").textContent = "Hide";
+  setHidden(false);
   // Lift the table into the space above the panel so the cards stay in view.
-  if (!panel.classList.contains("full")) {
-    $("#table").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
-  }
+  $("#table").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
 }
-function closePanel() { panel.classList.remove("open", "min", "full"); }
-$("#panel-hide").addEventListener("click", () => {
-  const min = panel.classList.toggle("min");
-  $("#panel-hide").textContent = min ? "Show" : "Hide";
-});
-$("#panel-size").addEventListener("click", () => {
-  const full = panel.classList.toggle("full");
-  panel.classList.remove("min");
-  $("#panel-hide").textContent = "Hide";
-  $("#panel-size").textContent = full ? "Shrink" : "Expand";
-  $("#panel-size").setAttribute("aria-expanded", String(full));
-});
+function closePanel() { panel.classList.remove("open", "min"); }
+toggleBtn.addEventListener("click", () => setHidden(!panel.classList.contains("min")));
+
+// Scroll the panel so the highlighted card's meaning is in view.
+function showCurrent() {
+  const li = $("#meanings li.current");
+  if (li) panel.scrollTo({ top: li.offsetTop - 56, behavior: reduceMotion.matches ? "auto" : "smooth" });
+}
 // Small random tilts so cards don't sit perfectly straight. Visual only; not part of the draw.
 const jitter = (deg) => (Math.random() * 2 - 1) * deg;
 
@@ -232,6 +232,7 @@ function makeCard(slot, i) {
     current = i;
     renderMeanings();
     openPanel();
+    showCurrent();
   });
   btn.style.transform = `rotate(${jitter(2)}deg)`;
   return btn;
@@ -303,6 +304,7 @@ function reveal(i) {
   current = i;
   renderMeanings();
   openPanel();
+  showCurrent();
 }
 // Stagger so each flip (and its sound) is distinct.
 $("#reveal-all").addEventListener("click", () => {
