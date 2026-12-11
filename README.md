@@ -50,6 +50,16 @@ Any number of positions from 1 to 22 works. Add an optional `summary` sentence w
 - **Numbers rising or falling** across the spread
 - **Several dark or bright cards together:** set by `HEAVY` and `BRIGHT`
 
+## The table
+
+Readings happen on a tarot table drawn in CSS (`.table` and `.cloth` in `style.css`). It reshapes for phones, with the deck moving below the cards. To use an illustrated table instead, save the image in this folder and set the variable at the top of the `.table` rule:
+
+```css
+--table-image: url("table.jpg");
+```
+
+Tap the deck (or **Shuffle & draw**) to shuffle and deal. Drawing again sweeps the cards back into the deck first. Visitors who turn on "reduce motion" in their system settings see fades instead of slides and flips.
+
 ## Sound
 
 The flip sound is generated in the browser (no audio files). The "Sound on/off" button is remembered per visitor. To change the sound, edit `playFlip()` in `app.js`.

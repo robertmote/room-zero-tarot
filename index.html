@@ -21,20 +21,36 @@
     <!-- DRAW -->
     <section id="view-draw" aria-labelledby="draw-h">
       <h2 id="draw-h" class="visually-hidden">Draw a reading</h2>
+      <!-- One slim row of controls. Labels are kept for screen readers. -->
       <form id="draw-form" class="controls">
-        <label>Spread
-          <select id="spread-select"></select>
-        </label>
+        <label class="visually-hidden" for="spread-select">Spread</label>
+        <select id="spread-select"></select>
         <label class="check"><input type="checkbox" id="reversals" checked> Reversals</label>
-        <label class="grow">Your question <span class="muted">(optional)</span>
-          <input type="text" id="question" maxlength="200" autocomplete="off">
-        </label>
+        <label class="visually-hidden" for="question">Your question (optional)</label>
+        <input type="text" id="question" class="grow" maxlength="200" autocomplete="off" placeholder="Your question (optional)">
         <button type="submit" class="primary">Shuffle &amp; draw</button>
       </form>
 
-      <p id="hint" class="muted center">Choose a spread and draw. Turn each card when you are ready.</p>
-      <div id="spread" class="spread" aria-live="polite"></div>
+      <div class="stage">
+        <div class="table-col">
+          <!-- The tarot table. Swap in an illustrated table later via --table-image in style.css. -->
+          <div class="table" id="table">
+            <div class="cloth">
+              <button type="button" id="deck" class="deck" aria-label="The deck. Press to shuffle and draw."></button>
+              <div id="spread" class="spread" aria-live="polite"></div>
+            </div>
+          </div>
+          <p id="hint" class="muted center">Tap the deck to shuffle and draw. Turn each card when you are ready.</p>
+        </div>
 
+        <!-- Desktop: a column beside the table. Phones: a panel that slides up from the bottom. -->
+        <aside id="panel" class="panel" aria-label="Your reading">
+          <div class="panel-bar">
+            <span class="panel-title">Your reading</span>
+            <button type="button" id="panel-size" aria-expanded="false">Expand</button>
+            <button type="button" id="panel-hide">Hide</button>
+          </div>
+          <p id="panel-empty" class="muted">Your reading will appear here as you turn the cards.</p>
       <div id="reading" hidden>
         <div class="row center">
           <button type="button" id="reveal-all">Turn all cards</button>
@@ -54,6 +70,8 @@
           </div>
           <p id="status" class="muted center" role="status"></p>
         </div>
+      </div>
+        </aside>
       </div>
     </section>
 

@@ -51,30 +51,45 @@ function setSound(on) {
 setSound(soundOn);
 $("#sound-toggle").addEventListener("click", () => setSound(!soundOn));
 
+// Noise swept down through a band-pass filter: the basic "paper" sound.
+function swish(ctx, t, dur, f0, f1, vol) {
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  const noise = ctx.createBufferSource();
+  noise.buffer = buf;
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.Q.value = 0.8;
+  bp.frequency.setValueAtTime(f0, t);
+  bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.15);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  noise.connect(bp).connect(g).connect(ctx.destination);
+  noise.start(t);
+  noise.stop(t + dur + 0.01);
+}
+
+// A card sliding across the cloth, starting `delay` seconds from now.
+function playSlide(delay = 0) {
+  if (!soundOn) return;
+  try {
+    audioCtx ??= new AudioContext();
+    swish(audioCtx, audioCtx.currentTime + delay, 0.35, 900, 220, 0.22);
+  } catch (err) {
+    console.warn("Sound unavailable:", err);
+  }
+}
+
 function playFlip() {
   if (!soundOn) return;
   try {
     audioCtx ??= new AudioContext();
     const ctx = audioCtx, t = ctx.currentTime;
-    // Swish: a quarter-second of noise swept down through a band-pass filter.
-    const len = Math.floor(ctx.sampleRate * 0.25);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
-    const bp = ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.Q.value = 0.8;
-    bp.frequency.setValueAtTime(2600, t);
-    bp.frequency.exponentialRampToValueAtTime(500, t + 0.25);
-    const g1 = ctx.createGain();
-    g1.gain.setValueAtTime(0.0001, t);
-    g1.gain.exponentialRampToValueAtTime(0.3, t + 0.03);
-    g1.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
-    noise.connect(bp).connect(g1).connect(ctx.destination);
-    noise.start(t);
-    noise.stop(t + 0.26);
+    swish(ctx, t, 0.25, 2600, 500, 0.3);
     // Soft tap as the card lands (the flip animation lasts 0.8s).
     const land = t + 0.55;
     const osc = ctx.createOscillator();
@@ -106,48 +121,177 @@ document.querySelector("nav").addEventListener("click", (e) => {
   if (b) showView(b.dataset.view);
 });
 
-// ---------- Drawing ----------
-let reading = null; // { spread, question, cards: [{ pos, card, rev, shown }] }
+// ---------- Drawing on the table ----------
+let reading = null; // { spread, reversals, question, cards: [{ pos, card, rev, shown }] }
+let busy = false;   // true while cards are moving
+let current = -1;   // card whose meaning the phone panel shows
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const isSheet = matchMedia("(max-width: 899px)"); // keep in step with style.css
+
+// ---------- Reading panel (side column on desktop, slide-up sheet on phones) ----------
+const panel = $("#panel");
+function openPanel() {
+  panel.classList.add("open");
+  panel.classList.remove("min");
+  $("#panel-hide").textContent = "Hide";
+  // Phones: lift the table into the space above the sheet so the cards stay in view.
+  if (isSheet.matches && !panel.classList.contains("full")) {
+    $("#table").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  }
+}
+function closePanel() { panel.classList.remove("open", "min", "full"); }
+$("#panel-hide").addEventListener("click", () => {
+  const min = panel.classList.toggle("min");
+  $("#panel-hide").textContent = min ? "Show" : "Hide";
+});
+$("#panel-size").addEventListener("click", () => {
+  const full = panel.classList.toggle("full");
+  panel.classList.remove("min");
+  $("#panel-hide").textContent = "Hide";
+  $("#panel-size").textContent = full ? "Shrink" : "Expand";
+  $("#panel-size").setAttribute("aria-expanded", String(full));
+});
+// Small random tilts so cards don't sit perfectly straight. Visual only; not part of the draw.
+const jitter = (deg) => (Math.random() * 2 - 1) * deg;
 
 const select = $("#spread-select");
 for (const s of SPREADS) select.append(el("option", { value: s.id, textContent: s.name }));
 
-$("#draw-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const spread = SPREADS.find((s) => s.id === select.value);
-  const deck = shuffle(CARDS);
-  const reversals = $("#reversals").checked;
-  reading = {
-    spread,
-    reversals,
-    question: $("#question").value.trim(),
-    cards: spread.positions.map((pos, i) => ({
-      pos, card: deck[i], rev: reversals && randInt(2) === 1, shown: false,
-    })),
-  };
-  $("#notes").value = "";
-  $("#status").textContent = "";
-  renderSpread();
+// The deck: a few stacked card backs. The last one is the top card.
+const deckBtn = $("#deck");
+for (let i = 0; i < 5; i++) {
+  const img = el("img", { src: CARD_BACK, alt: "" });
+  img.style.transform = `translate(${-i * 1.2}px, ${-i * 1.6}px) rotate(${jitter(2.5)}deg)`;
+  deckBtn.append(img);
+}
+deckBtn.addEventListener("click", () => $("#draw-form").requestSubmit());
+
+// Empty spots on the cloth, one per position.
+function renderSlots(spread) {
+  const wrap = $("#spread");
+  wrap.className = "spread size-" + spread.positions.length;
+  wrap.replaceChildren(...spread.positions.map((pos) =>
+    el("figure", { className: "slot" }, el("div", { className: "spot" }), el("figcaption", { textContent: pos }))));
+}
+renderSlots(SPREADS[0]);
+
+select.addEventListener("change", async () => {
+  if (busy) return;
+  busy = true;
+  try {
+    await collect();
+    reading = null;
+    current = -1;
+    closePanel();
+    $("#reading").hidden = true;
+    $("#panel-empty").hidden = false;
+    $("#hint").hidden = false;
+    renderSlots(SPREADS.find((s) => s.id === select.value));
+  } finally { busy = false; }
 });
 
-function renderSpread() {
-  const wrap = $("#spread");
-  wrap.replaceChildren();
-  wrap.className = "spread size-" + reading.cards.length;
-  reading.cards.forEach((slot, i) => {
-    const back = el("img", { className: "face back", src: CARD_BACK, alt: "" });
-    const front = el("img", { className: "face front" + (slot.rev ? " rev" : ""), src: slot.card.img, alt: "" });
-    warnMissing(front);
-    const btn = el("button", { type: "button", className: "card" }, el("div", { className: "inner" }, back, front));
-    btn.setAttribute("aria-label", `Face-down card for ${slot.pos}. Press to turn it over.`);
-    btn.addEventListener("click", () => (slot.shown ? openDetail(slot.card, slot.rev) : reveal(i)));
-    wrap.append(el("figure", { className: "slot" }, btn, el("figcaption", { textContent: slot.pos })));
+$("#draw-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (busy) return;
+  busy = true;
+  try {
+    await collect();
+    const spread = SPREADS.find((s) => s.id === select.value);
+    const deck = shuffle(CARDS);
+    const reversals = $("#reversals").checked;
+    reading = {
+      spread,
+      reversals,
+      question: $("#question").value.trim(),
+      cards: spread.positions.map((pos, i) => ({
+        pos, card: deck[i], rev: reversals && randInt(2) === 1, shown: false,
+      })),
+    };
+    $("#notes").value = "";
+    $("#status").textContent = "";
+    current = -1;
+    closePanel();
+    $("#hint").hidden = true;
+    $("#reading").hidden = true;
+    renderSlots(spread);
+    await shuffleDeck();
+    await deal();
+    $("#panel-empty").hidden = true;
+    $("#reading").hidden = false;
+    renderMeanings();
+    openPanel();
+  } finally { busy = false; }
+});
+
+function makeCard(slot, i) {
+  const back = el("img", { className: "face back", src: CARD_BACK, alt: "" });
+  const front = el("img", { className: "face front" + (slot.rev ? " rev" : ""), src: slot.card.img, alt: "" });
+  warnMissing(front);
+  const btn = el("button", { type: "button", className: "card" }, el("div", { className: "inner" }, back, front));
+  btn.setAttribute("aria-label", `Face-down card for ${slot.pos}. Press to turn it over.`);
+  btn.addEventListener("click", () => {
+    if (!slot.shown) return reveal(i);
+    // Phones: show this card's meaning in the panel. Desktop: the list is already visible, so open the large view.
+    if (isSheet.matches) { current = i; renderMeanings(); openPanel(); }
+    else openDetail(slot.card, slot.rev);
   });
-  $("#hint").hidden = true;
-  $("#reading").hidden = false;
-  $("#reveal-all").hidden = false;
-  $("#finish").hidden = true;
-  renderMeanings();
+  btn.style.transform = `rotate(${jitter(2)}deg)`;
+  return btn;
+}
+
+// Transform that puts `node` (currently at its resting place) on top of the deck.
+function onDeck(node) {
+  const d = deckBtn.lastElementChild.getBoundingClientRect();
+  const r = node.getBoundingClientRect();
+  const dx = d.left + d.width / 2 - (r.left + r.width / 2);
+  const dy = d.top + d.height / 2 - (r.top + r.height / 2);
+  return `translate(${dx}px, ${dy}px) scale(${d.width / r.width}) rotate(${jitter(6)}deg)`;
+}
+
+async function shuffleDeck() {
+  if (reduceMotion.matches) return;
+  playSlide(0);
+  playSlide(0.42);
+  await Promise.all([...deckBtn.children].map((img, i) => {
+    const base = img.style.transform;
+    const dir = i % 2 ? 1 : -1;
+    return img.animate(
+      [{ transform: base }, { transform: `${base} translateX(${dir * 30}%) rotate(${dir * 7}deg)` }, { transform: base }],
+      { duration: 420, delay: i * 35, iterations: 2, easing: "ease-in-out" },
+    ).finished;
+  }));
+}
+
+// Each card leaves the top of the deck and slides to its spot.
+async function deal() {
+  const spots = $("#spread").querySelectorAll(".spot");
+  await Promise.all(reading.cards.map((slot, i) => {
+    const btn = makeCard(slot, i);
+    spots[i].append(btn);
+    if (reduceMotion.matches) {
+      return btn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: i * 150, fill: "backwards" }).finished;
+    }
+    playSlide(i * 0.32);
+    return btn.animate(
+      [{ transform: onDeck(btn) }, { transform: btn.style.transform }],
+      { duration: 620, delay: i * 320, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" },
+    ).finished;
+  }));
+}
+
+// Sweep any cards on the table back into the deck.
+async function collect() {
+  const cards = [...$("#spread").querySelectorAll(".card")];
+  if (!cards.length) return;
+  if (reduceMotion.matches) {
+    await Promise.all(cards.map((c) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: "forwards" }).finished));
+    return;
+  }
+  playSlide(0);
+  await Promise.all(cards.map((c, i) => c.animate(
+    [{ transform: c.style.transform }, { transform: onDeck(c) }],
+    { duration: 420, delay: i * 70, easing: "ease-in", fill: "forwards" },
+  ).finished));
 }
 
 function reveal(i) {
@@ -158,7 +302,9 @@ function reveal(i) {
   btn.classList.add("revealed");
   playFlip();
   btn.setAttribute("aria-label", `${slot.pos}: ${label(slot.card, slot.rev)}. Press for details.`);
+  current = i;
   renderMeanings();
+  openPanel();
 }
 // Stagger so each flip (and its sound) is distinct.
 $("#reveal-all").addEventListener("click", () => {
@@ -169,14 +315,17 @@ $("#reveal-all").addEventListener("click", () => {
 function renderMeanings() {
   const list = $("#meanings");
   list.replaceChildren();
-  for (const s of reading.cards) {
-    if (!s.shown) continue;
-    list.append(el("li", {},
+  reading.cards.forEach((s, i) => {
+    if (!s.shown) return;
+    const view = el("button", { type: "button", className: "link", textContent: "View card" });
+    view.addEventListener("click", () => openDetail(s.card, s.rev));
+    list.append(el("li", { className: i === current ? "current" : "" },
       el("h3", {}, el("span", { className: "muted", textContent: s.pos + " — " }), label(s.card, s.rev)),
       el("p", { className: "kw", textContent: (s.rev ? s.card.rev : s.card.up).join(" · ") }),
       el("p", { textContent: s.rev ? s.card.reversed : s.card.upright }),
+      view,
     ));
-  }
+  });
   const done = reading.cards.every((s) => s.shown);
   $("#reveal-all").hidden = done;
   $("#finish").hidden = !done;
