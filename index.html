@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ROOM ZERO // Tarot</title>
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <header>
     <h1><span class="slash" aria-hidden="true">//</span> ROOM ZERO <span class="sub">Tarot</span></h1>
-    <nav aria-label="Sections">
+    <!-- Phones: the section buttons fold into this menu. -->
+    <button type="button" id="menu-btn" class="menu-btn" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" aria-label="Sections">
       <button type="button" data-view="draw" aria-current="page">Draw</button>
       <button type="button" data-view="deck">Deck</button>
       <button type="button" data-view="journal">Journal</button>
@@ -25,10 +27,14 @@
       <form id="draw-form" class="controls">
         <label class="visually-hidden" for="spread-select">Spread</label>
         <select id="spread-select"></select>
-        <label class="check"><input type="checkbox" id="reversals" checked> Reversals</label>
-        <label class="visually-hidden" for="question">Your question (optional)</label>
-        <input type="text" id="question" class="grow" maxlength="200" autocomplete="off" placeholder="Your question (optional)">
-        <button type="submit" class="primary">Shuffle &amp; draw</button>
+        <!-- Phones: reversals and the question hide behind this toggle. -->
+        <button type="button" id="options-btn" class="options-btn" aria-expanded="false" aria-controls="options">Options</button>
+        <div id="options" class="options">
+          <label class="check"><input type="checkbox" id="reversals" checked> Reversals</label>
+          <label class="visually-hidden" for="question">Your question (optional)</label>
+          <input type="text" id="question" class="grow" maxlength="200" autocomplete="off" placeholder="Your question (optional)">
+        </div>
+        <button type="submit" class="primary"><span class="wide-only">Shuffle &amp; draw</span><span class="phone-only">Draw</span></button>
       </form>
 
       <div class="stage">
@@ -108,7 +114,7 @@
     </div>
   </dialog>
 
-  <script src="cards.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="cards.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

@@ -140,7 +140,18 @@ function showView(name) {
 }
 document.querySelector("nav").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-view]");
-  if (b) showView(b.dataset.view);
+  if (b) { showView(b.dataset.view); setMenu(false); }
+});
+
+// Phones: header menu and the Options toggle.
+function setMenu(open) {
+  document.querySelector("header").classList.toggle("menu-open", open);
+  $("#menu-btn").setAttribute("aria-expanded", String(open));
+}
+$("#menu-btn").addEventListener("click", () => setMenu(!document.querySelector("header").classList.contains("menu-open")));
+$("#options-btn").addEventListener("click", () => {
+  const open = $("#draw-form").classList.toggle("show-options");
+  $("#options-btn").setAttribute("aria-expanded", String(open));
 });
 
 // ---------- Drawing on the table ----------
@@ -150,20 +161,34 @@ let current = -1;   // card whose meaning the phone panel shows
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ---------- Reading panel (slides up from the bottom of the screen) ----------
-// Two states: expanded (shows the reading) or hidden (only its bar). One button toggles them.
+// States: "open" (desktop: the reading; phones: a compact strip), "big" (phones only:
+// most of the screen) and "min" (only its bar). One button steps through them.
 const panel = $("#panel");
 const toggleBtn = $("#panel-toggle");
-function setHidden(hidden) {
-  panel.classList.toggle("min", hidden);
-  toggleBtn.textContent = hidden ? "Expand" : "Hide";
-  toggleBtn.setAttribute("aria-expanded", String(!hidden));
+const phone = matchMedia("(max-width: 640px)"); // keep in step with style.css
+let panelState = "open";
+function setPanel(state) {
+  panelState = state;
+  panel.classList.add("open");
+  panel.classList.toggle("big", state === "big");
+  panel.classList.toggle("min", state === "min");
+  toggleBtn.textContent =
+    state === "min" ? (phone.matches ? "Show" : "Expand")
+    : state === "open" && phone.matches ? "Expand"
+    : "Hide";
+  toggleBtn.setAttribute("aria-expanded", String(state !== "min"));
 }
 function openPanel() {
-  panel.classList.add("open");
-  setHidden(false);
+  if (!panel.classList.contains("open") || panelState === "min") setPanel("open");
 }
-function closePanel() { panel.classList.remove("open", "min"); }
-toggleBtn.addEventListener("click", () => setHidden(!panel.classList.contains("min")));
+function closePanel() {
+  panel.classList.remove("open", "min", "big");
+  panelState = "open";
+}
+toggleBtn.addEventListener("click", () => {
+  const next = phone.matches ? { open: "big", big: "min", min: "open" } : { open: "min", big: "min", min: "open" };
+  setPanel(next[panelState]);
+});
 
 // Scroll the panel so the highlighted card's meaning is in view.
 function showCurrent() {
@@ -199,6 +224,7 @@ select.addEventListener("change", async () => {
   busy = true;
   try {
     await collect();
+    $("#table").classList.remove("dealt");
     reading = null;
     current = -1;
     closePanel();
@@ -214,6 +240,7 @@ $("#draw-form").addEventListener("submit", async (e) => {
   busy = true;
   try {
     await collect();
+    $("#table").classList.remove("dealt"); // full-size deck for the shuffle
     const spread = SPREADS.find((s) => s.id === select.value);
     const deck = shuffle(CARDS);
     const reversals = $("#reversals").checked;
@@ -234,6 +261,7 @@ $("#draw-form").addEventListener("submit", async (e) => {
     renderSlots(spread);
     await shuffleDeck();
     await deal();
+    $("#table").classList.add("dealt"); // phones: deck shrinks out of the way
     $("#reading").hidden = false;
     renderMeanings();
     openPanel();
@@ -338,10 +366,9 @@ function meaningItem(s, i) {
   const view = el("button", { type: "button", className: "link", textContent: "View card" });
   view.addEventListener("click", () => openDetail(s.card, s.rev));
   return el("li", { className: i === current ? "current" : "" },
-    el("h3", {}, el("span", { className: "muted", textContent: s.pos + " — " }), label(s.card, s.rev)),
+    el("h3", {}, el("span", { className: "muted", textContent: s.pos + " — " }), label(s.card, s.rev), " ", view),
     el("p", { className: "kw", textContent: (s.rev ? s.card.rev : s.card.up).join(" · ") }),
     el("p", { textContent: s.rev ? s.card.reversed : s.card.upright }),
-    view,
   );
 }
 
@@ -382,6 +409,7 @@ $("#assemble").addEventListener("click", async () => {
   try {
     reading.assembled = true;
     current = -1;
+    if (phone.matches) setPanel("big"); // room for the whole reading
     $("#assemble").hidden = true;
     $("#finish").hidden = true;
     const list = $("#meanings");

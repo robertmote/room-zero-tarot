@@ -75,6 +75,31 @@ input, select, textarea { padding: .45rem .6rem; width: 100%; }
 .controls .check { display: flex; align-items: center; gap: .4rem; font-size: .9rem; }
 .controls .check input { width: auto; accent-color: var(--red); }
 ::placeholder { color: var(--muted); }
+
+/* Phone-only controls are hidden on wider screens; the options sit inline in the row. */
+.menu-btn, .options-btn, .phone-only { display: none; }
+.options { display: contents; }
+
+@media (max-width: 640px) {
+  header { position: relative; flex-wrap: nowrap; padding: .6rem 1rem; }
+  h1 { font-size: 1.05rem; letter-spacing: .18em; }
+  .menu-btn { display: inline-block; padding: .35rem .7rem; font-size: .9rem; }
+  nav { display: none; }
+  header.menu-open nav {
+    display: flex; flex-direction: column; align-items: stretch; gap: .25rem;
+    position: absolute; right: 1rem; top: calc(100% - .25rem); z-index: 30;
+    padding: .4rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: 0 12px 30px rgba(0,0,0,.8);
+  }
+  header.menu-open nav button { text-align: left; }
+  .wide-only { display: none; }
+  .phone-only { display: inline; }
+  .controls select { flex: 1; min-width: 0; }
+  .options-btn { display: inline-block; }
+  .options { display: none; }
+  .controls.show-options .options { display: flex; flex-basis: 100%; align-items: center; gap: .75rem; }
+  .options .grow { flex: 1; min-width: 0; }
+}
 .block { display: block; margin: 1rem 0; }
 .row { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
 .row.center { justify-content: center; }
@@ -153,6 +178,8 @@ input, select, textarea { padding: .45rem .6rem; width: 100%; }
   .table { --card-w: calc((100cqi - 5.5rem) / 3); transform: perspective(900px) rotateX(6deg); }
   .cloth { grid-template-columns: 1fr; justify-items: center; min-height: 0; }
   .deck { order: 2; --card-w: calc((100cqi - 5.5rem) / 3.6); }
+  .table.dealt .deck { --card-w: calc((100cqi - 5.5rem) / 7); } /* not needed during a reading */
+  .cloth { gap: .75rem; padding: 1rem .9rem; }
 }
 
 /* ---------- Table + reading panel ---------- */
@@ -186,6 +213,27 @@ input, select, textarea { padding: .45rem .6rem; width: 100%; }
 .panel .meanings li.current { border-left-color: var(--red); }
 /* Room to scroll the table up above the panel. */
 main:has(.panel.open) { padding-bottom: 60vh; }
+.panel h3 .link { margin-left: .4rem; text-transform: none; letter-spacing: 0; font-size: .8rem; }
+
+/* Phones: a compact strip by default; "Expand" grows it to most of the screen. */
+@media (max-width: 640px) {
+  .panel { max-height: 27vh; padding: 0 .9rem .6rem; font-size: 15px; line-height: 1.45; }
+  .panel.big { max-height: 82vh; }
+  .panel.open.min { transform: translateY(calc(100% - 2.5rem)); }
+  .panel-bar { height: 2.5rem; margin-bottom: 0; }
+  .panel .meanings li { padding: .35rem 0 .35rem .6rem; }
+  .panel .meanings h3 { font-size: .85rem; }
+  .panel .meanings p { margin: .1rem 0; }
+  .panel .kw { font-size: .8rem; }
+  .panel .row { margin: .4rem 0; }
+  .panel .summary { padding: .6rem .8rem; }
+  /* Meaning first, "Turn all cards" after it. */
+  .panel #reading { display: flex; flex-direction: column; }
+  .panel #reading[hidden] { display: none; }
+  .panel #reading > .row:first-child { order: 1; }
+  main:has(.panel.open) { padding-bottom: 30vh; }
+  main:has(.panel.big) { padding-bottom: 85vh; }
+}
 
 /* Card + 3D flip */
 .card {
